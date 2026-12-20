@@ -1,0 +1,106 @@
+{
+  "problem_id": "PC-12246",
+  "problem_number": 12246,
+  "claim_type": "partial_result",
+  "title": "Exact critical-dimension gap, universal concavity bounds, and high-Re Sabra shell-model evidence for the intermittency correction to the Lyapunov dimension of turbulence",
+  "summary": "Proves (Theorem 1) that for any admissible concave scaling function zeta with zeta(0)=0, zeta(3)=1, and h_min > -1, the multifractal active-dimension exponent gamma_MF(d) is the unique positive root of zeta(gamma)+gamma=d (crossing 3d/4 at d_MF=4), obeys sharp two-sided bounds 6/(2+zeta(2)) <= gamma_MF(3) <= (5-3*zeta(2))/(2-zeta(2)) < 9/4 (both endpoints attained) and quadratically tight zeta(9/4) bounds, and need not lie below the uniform-scale Ruelle exponent gamma_R(3) = 45/16 - (3/4)*zeta(9/4) (counterexample zeta_ce(p)=min(2p/5,1) gives 15/7 > 171/80). Proves (Theorem 2) a critical-dimension gap d_LT = 2 < 3 < 4 = d_MF: global periodic d-dimensional Lieb-Thirring L^{(d+2)/2} trace bounds yield exponents gamma_LT(d) and gamma_LT_sc(d) = (d/(d+2))*gamma_MF(d+2) crossing 3d/4 at d_LT=2, so at d=3 one has gamma_MF(3) < 9/4 < gamma_LT(3) < gamma_LT_sc(3) (She-Leveque: 2.231367 < 2.25 < 2.267161 < 2.267966), showing global L^{5/2} trace bounds cannot prove gamma < 9/4 for 3D intermittent turbulence. Proves (Theorem 3) exact unconditional and S_p-conditional upper bounds for the viscous Sabra shell model (arbitrary lambda>1, eps, N>=1) with slope 2/((1+zeta_p/p)*ln(lambda)), strictly below K41 3/(2*ln(lambda)) for p in (p_*, 3) (where zeta(p_*)+p_*=2) and reversing sign for p > 3. Audits 300 exact-tangent Sabra runs (44 low/moderate-Re + 256 independent high-Re, Re in [52.5, 9.44e7]): resolves the low-Re onset overshoot (2.3161 -> 2.1520), diagnoses the raw trace discrepancy (0.63-0.94) as the IEEE-754 QR floor on stiffest shells (13 unfloored viscous shells match -nu*k_n^2 to < 0.20%), diagnoses within-level EIV attenuation, and finds slope 2.132314 +/- 0.001521 (z = -20.87 vs K41 2.164043; ratio 0.985338) in the exact scaling invariant ln(Re_eps) = (1/3)*ln(eps) - ln(nu), replicated across two 128-seed halves (2.134115 and 2.130511, 1.19 sigma). Explicitly distinguishes Sabra shell-model evidence from 3D Navier-Stokes.",
+  "scope_note": "Partial result: Theorems 1-2 apply to 3D Navier-Stokes multifractal/Lieb-Thirring analytical framing; Theorem 3 and the 300-run audit apply strictly to the Sabra shell model and do not unconditionally settle the 3D Navier-Stokes exponent gamma.",
+  "key_results": {
+    "k41_sabra_lnRe_slope_certified": "[2.164042561333, 2.164042561334]",
+    "she_leveque_d3": {
+      "gamma_MF_3": 2.231367,
+      "gamma_MF_3_z2_bracket": [2.22557, 2.23317],
+      "gamma_MF_3_z94_bracket": [2.23122, 2.23183],
+      "gamma_R_3": 2.231682,
+      "gamma_LT_3": 2.267161,
+      "gamma_LT_sc_3": 2.267966,
+      "alpha_CJVP": 0.47472
+    },
+    "counterexample_MF_gt_R": {
+      "zeta": "min(2p/5, 1)",
+      "gamma_MF_3": "15/7",
+      "gamma_R_3": "171/80"
+    },
+    "critical_dimension_gap": "d_LT = 2 < d = 3 < 4 = d_MF",
+    "sabra_audit": {
+      "n_runs_total": 300,
+      "n_lowre": 44,
+      "n_highre": 256,
+      "Re_range_lowre": [52.50, 1.590e5],
+      "Re_range_highre": [3.293e5, 9.443e7],
+      "orig_all_lnRe_slope": 2.316103,
+      "orig_chaotic_lnRe_slope": 2.152013,
+      "highre_0_lnRe_slope": 2.142001,
+      "highre_1_lnRe_slope": 2.149201,
+      "highre_both_lnRe_slope": 2.145581,
+      "highre_both_neta_slope": 1.985182,
+      "highre_0_lnRe_eps_slope": 2.134115,
+      "highre_1_lnRe_eps_slope": 2.130511,
+      "highre_both_lnRe_eps_slope": 2.132314,
+      "highre_both_lnRe_eps_se": 0.001521,
+      "highre_both_lnRe_eps_se_cr1": 0.003356,
+      "highre_both_lnRe_eps_z": -20.87,
+      "highre_both_lnRe_eps_z_cr1": -9.46,
+      "highre_both_lnRe_eps_ratio": 0.985338,
+      "certified_5sigma_ub_highre": 2.139918,
+      "certified_5sigma_ub_highre_cr1": 2.149093,
+      "cluster_bootstrap_99ci": [2.122504, 2.144811],
+      "quadratic_b2_all_5e4": -0.001054,
+      "quadratic_b2_all_5e4_se_cr1": 0.000584,
+      "quadratic_b2_all_5e4_z_iid": -3.28,
+      "quadratic_b2_all_5e4_z_cr1": -1.80,
+      "quadratic_b2_highre": -0.000364,
+      "sabra_zeta_2_4_6": [0.7252, 1.2701, 1.7370],
+      "alpha_lambda_max": 0.45371,
+      "alpha_h_KS": 0.46043,
+      "max_unfloored_viscous_rel_err": 0.001978,
+      "raw_trace_err_range_highre": [0.6300, 0.9403],
+      "ub_s2_gap_range": [10.595, 10.917],
+      "ub_uncond_min_gap": 11.537
+    }
+  },
+  "data_files": [
+    {
+      "path": "data/sabra_lowre.json",
+      "sha256": "e27f2109ce49b6835eb2aa1bae34a508cbaebbcc373c59d3076f48982b8367f0"
+    },
+    {
+      "path": "data/sabra_highre_0.json",
+      "sha256": "0d262072742b1ee7acbe4bef01e6b2fa50a2292bb70b36451e957f74bd1bca06"
+    },
+    {
+      "path": "data/sabra_highre_1.json",
+      "sha256": "408572919e8efc3a3afa329d16e7ffc15960290fcbad3d19540431acfb4c2eae"
+    }
+  ],
+  "prior_issue_check": {
+    "pc_12246_solutions_in_github": 0,
+    "related_issues_checked": [
+      "#4012 (PC-12244 / maximal Eulerian Lyapunov exponent, separate problem)"
+    ]
+  },
+  "sources": [
+    "https://arxiv.org/abs/1909.03525",
+    "https://arxiv.org/abs/1910.11804",
+    "https://arxiv.org/abs/2406.09885",
+    "https://arxiv.org/abs/physics/0511075",
+    "https://arxiv.org/abs/physics/0611004",
+    "https://doi.org/10.1103/PhysRevE.58.1811",
+    "https://doi.org/10.1103/PhysRevA.39.3732",
+    "https://doi.org/10.1103/PhysRevA.35.1971",
+    "https://doi.org/10.1103/PhysRevLett.70.166",
+    "https://doi.org/10.1103/PhysRevLett.72.336",
+    "https://doi.org/10.1103/PhysRevLett.59.1424",
+    "https://doi.org/10.1007/BF01218566",
+    "https://doi.org/10.1007/BF01215277",
+    "https://doi.org/10.1017/S0022112085000209",
+    "https://doi.org/10.1088/0951-7715/10/1/007",
+    "https://doi.org/10.1017/S0022112062000518",
+    "https://doi.org/10.1134/S0081543806040110"
+  ],
+  "verification": {
+    "command": "sh verify.sh",
+    "exit_code": 0,
+    "deterministic_summary_json": true
+  }
+}
