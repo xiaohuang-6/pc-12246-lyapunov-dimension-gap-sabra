@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Standalone verification script for PC-12246:
-"Exact critical-dimension gap, universal concavity bounds, and high-Re Sabra
-shell-model evidence for the intermittency correction to the Lyapunov dimension
-of turbulence"
+"Sharp concavity bounds, conditional Lieb-Thirring critical-dimension gap,
+Sabra shell-model bounds, and finite-window 300-run Sabra audit for the
+intermittency correction to the Lyapunov dimension of turbulence"
 
 Verifies:
   1. Theorem 1 (flint.arb, 256-bit): multifractal fixed-point law
@@ -11,28 +11,33 @@ Verifies:
      concavity bounds from zeta(2) and zeta(9/4) with explicit extremal
      attainment, comparison gamma_MF(3) vs uniform-scale Ruelle gamma_R(3),
      and counterexample concave zeta with gamma_MF(3) > gamma_R(3).
-  2. Theorem 2 (flint.arb, 256-bit): critical-dimension gap
-     d_LT = 2 < 3 < 4 = d_MF between the global L^{(d+2)/2} Lieb-Thirring
-     trace-bound exponent gamma_LT(d) (and self-consistent gamma_LT_sc(d) =
-     (d/(d+2)) * gamma_MF(d+2)) and gamma_MF(d), plus numerical check of the
+  2. Theorem 2 (flint.arb, 256-bit): conditional critical-dimension gap
+     d_LT = 2 < 3 < 4 = d_MF for the displayed scalar L^{(d+2)/2} Lieb-Thirring
+     estimate under cutoff-model scaling, Jensen inequality check comparing
+     pointwise and coarse-grained moments at q=(d+2)/4 (including q=5/4 at d=3),
+     controlled-forcing algebraic check, plus numerical check of the
      traceless-symmetric strain eigenvalue bound max|lambda_i| <= sqrt((d-1)/d)*||S||_F.
   3. Theorem 3 (exact algebra + flint.arb): Sabra shell-model energy/helicity
      conservation, exact Jacobian quadratic-form identity and trace bound
      Tr(DN(u) T) <= sum_n w_n C_n(u) over random contractions 0 <= T <= I,
-     unconditional mean-dissipation bound (Theorem 3b), and S_p-conditional
+     unconditional mean-dissipation bound (Theorem 3b), S_p-conditional
      upper-bound slopes 2/((1 + zeta_p/p) ln lambda) with explicit closed-form
-     constant C (Theorem 3c), showing the p = 3 sign reversal and exact
-     optimal exponent p_* solving zeta(p_*) + p_* = 2.
-  4. Proposition 4: onset-offset apparent log-slope overshoot identity.
-  5. Error-controlled statistical audit (Decimal ROUND_FLOOR/ROUND_CEILING +
-     flint.arb) of all 300 Sabra shell-model runs (44 low/moderate-Re + 256
-     independent high-Re runs): SHA-256 integrity, stationarity balance,
-     IEEE-754 QR-floor diagnosis vs unfloored viscous shells, low-Re onset
-     artifact, within-level EIV fluctuation diagnostic, dimensionally exact
-     Re_eps = eps^(1/3) / nu regression, independent-ensemble replication,
-     cluster/level-mean OLS, quadratic curvature test against log-correction,
-     anomalous scaling exponents (zeta_2, zeta_4, zeta_6), lambda_max and h_KS
-     scaling, and empirical check of Theorem 3(b)-(c) on all runs.
+     constant C (Theorem 3c), p = 3 sign reversal, and explicit qualification
+     of the admissible infimum over P_adm (including counterexample placing
+     p_* = 2/3 below p > 1 and boundary example p_* = 1).
+  4. Proposition 4: power-law onset-offset overshoot identity, pure logarithmic
+     hinge downward-bias check (slope alpha/2 for two equidistant points and
+     exact covariance formula), and low-Re deficit criterion on the Sabra grid.
+  5. Finite-time, finite-window statistical audit (Decimal ROUND_FLOOR/
+     ROUND_CEILING + flint.arb) of all 300 Sabra shell-model runs (44 low/
+     moderate-Re + 256 independent high-Re runs): SHA-256 integrity, D_KY
+     spectrum recomputation consistency, stationarity balance, plausible
+     stiff-tail / QR-floor diagnosis (fraction in stiff shells, n=N-1 ratio
+     to ln(eps_mach)/dt, 13 unfloored viscous shells, without claiming
+     exclusive QR-floor attribution), low-Re deficit, EIV diagnostic,
+     Re_eps = eps^(1/3) / nu regression, ensemble replication, cluster/
+     level-mean OLS, curvature vs log-correction, zeta_2/4/6, lambda_max and
+     h_KS scaling, and empirical check of Theorem 3(b)-(c) on all runs.
 """
 
 from __future__ import annotations
@@ -387,14 +392,67 @@ def verify_theorems_1_and_2() -> dict:
             assert excess <= 1e-12
     print(f"  Traceless strain eigenvalue bound (1000 matrices, d=2..5): max ratio excess = {max_excess:.3e} <= 0 (PASS)")
 
-    # Verify Proposition 4: onset-offset local log-slope overshoot identity
+    # Verify Theorem 2(b) Jensen inequality: coarse-grained < pointwise for q=(d+2)/4 > 1 (e.g. d=3, q=5/4)
+    # Using exact non-uniform field eps = (0, 2) (mean 1) and a periodic box coarse-graining example
+    jensen_results = {}
+    for d in [1, 2, 3, 4]:
+        q = arb(d + 2) / arb(4)
+        coarse_m = ((arb(0) + arb(2)) / arb(2)) ** q
+        pointwise_m = (arb(0) ** q + arb(2) ** q) / arb(2)
+        if d > 2:
+            assert_strict_lt(coarse_m, pointwise_m, f"Jensen d={d} q={fmt_arb(q,2)} coarse < pointwise")
+        elif d == 2:
+            assert coarse_m.contains(arb(1)) and pointwise_m.contains(arb(1))
+        else:
+            assert_strict_gt(coarse_m, pointwise_m, f"Jensen d={d} q={fmt_arb(q,2)} coarse > pointwise")
+        jensen_results[f"d{d}_q{float(q.mid()):.2f}"] = [float(coarse_m.mid()), float(pointwise_m.mid())]
+    # Periodic 1D profile eps(x) = 1 + 0.8*sin(2*pi*x) coarse-grained over window width r=0.25 (q=5/4)
+    xs_grid = np.linspace(0.0, 1.0, 4096, endpoint=False)
+    eps_prof = 1.0 + 0.8 * np.sin(2.0 * math.pi * xs_grid)
+    win = 1024  # r = 0.25
+    eps_cg = np.convolve(np.concatenate([eps_prof, eps_prof[: win - 1]]), np.ones(win) / win, mode="valid")
+    cg_54 = float(np.mean(eps_cg ** 1.25))
+    pt_54 = float(np.mean(eps_prof ** 1.25))
+    assert cg_54 < pt_54
+    print(f"  Theorem 2(b) Jensen check (eps=(0,2), q=5/4 at d=3): coarse={jensen_results['d3_q1.25'][0]:.6f} < pointwise={jensen_results['d3_q1.25'][1]:.6f} (d=2, q=1: equal)")
+    print(f"  Theorem 2(b) periodic box coarse-graining (r=0.25, q=5/4): <eps_r^(5/4)>={cg_54:.6f} < <eps^(5/4)>={pt_54:.6f} (PASS)")
+
+    # Verify Theorem 2(a) controlled-forcing algebraic bound (sigma_f >= 0, Delta_f >= 0)
+    d_cf, c_lt, nu_cf, V_cf, A_cf, sf_cf, Df_cf = arb(3), arb("0.1"), arb("1e-3"), arb(8), arb(100), arb(2), arb(5)
+    B_cf = A_cf ** (arb(2) / (d_cf + arb(2))) + sf_cf * V_cf ** (arb(2) / (d_cf + arb(2)))
+    m_term1 = (arb(2) ** (d_cf / arb(2))) * V_cf * ((((A_cf / V_cf) ** (arb(2) / (d_cf + arb(2)))) + sf_cf) / (c_lt * nu_cf)) ** (d_cf / arb(2))
+    m_term2 = (V_cf ** (arb(2) / (d_cf + arb(2)))) * ((arb(2) * Df_cf) / (c_lt * nu_cf)) ** (d_cf / (d_cf + arb(2)))
+    m_thr = m_term1 if m_term1 > m_term2 else m_term2
+    X_test = (V_cf ** (-arb(2) / d_cf)) * (m_thr ** ((d_cf + arb(2)) / d_cf)) * arb("1.0001")
+    rhs_cf = B_cf * (X_test ** (d_cf / (d_cf + arb(2)))) + Df_cf - c_lt * nu_cf * X_test
+    assert_strict_lt(rhs_cf, arb(0), "Theorem 2(a) controlled forcing negative past threshold")
+    print(f"  Theorem 2(a) controlled-forcing threshold check (d=3, sigma_f=2, Delta_f=5): rhs={float(rhs_cf.mid()):.3e} < 0 (PASS)")
+
+    # Verify Proposition 4: (a) power-law onset overshoot, (b) pure log hinge downward bias
     g0 = arb(223) / arb(100)
     rec = arb(100)
     re = arb(500)
     r_val = (rec / re) ** g0
     slope_local = g0 / (arb(1) - r_val)
-    assert_strict_gt(slope_local, g0, "Proposition 4 local slope > g0")
-    print(f"  Proposition 4 check (g0=2.23, Re/Re_c=5): local log-slope = {fmt_arb(slope_local,6)} > {fmt_arb(g0,6)} (PASS)")
+    assert_strict_gt(slope_local, g0, "Proposition 4(a) local slope > g0")
+    print(f"  Proposition 4(a) power-law offset (g0=2.23, Re/Re_c=5): local log-slope = {fmt_arb(slope_local,6)} > {fmt_arb(g0,6)} (PASS)")
+
+    alpha0 = arb(3) / (arb(2) * ln2)
+    # Two points equidistant from cutoff on opposite sides: x = -delta, +delta -> slope = alpha0 / 2
+    delta_h = arb("1.5")
+    x1, x2 = -delta_h, delta_h
+    y1, y2 = arb(0), alpha0 * delta_h
+    slope_2pt = (y2 - y1) / (x2 - x1)
+    assert slope_2pt.contains(alpha0 / arb(2)), f"Expected alpha0/2, got {slope_2pt}"
+    # General asymmetric sample identity: 0 < slope = alpha0 * (Var(x+) + mean(x-)*mean(x+)) / Var(x) < alpha0
+    xs_h = np.array([-1.0, -0.5, 0.5, 1.0, 2.0, 3.0])
+    xp_h = np.maximum(0.0, xs_h)
+    xm_h = np.maximum(0.0, -xs_h)
+    ys_h = float(alpha0.mid()) * xp_h
+    slope_asym = float(np.cov(xs_h, ys_h, ddof=0)[0, 1] / np.var(xs_h, ddof=0))
+    slope_form = float(alpha0.mid()) * (np.var(xp_h, ddof=0) + xm_h.mean() * xp_h.mean()) / (np.var(xp_h, ddof=0) + np.var(xm_h, ddof=0) + 2.0 * xm_h.mean() * xp_h.mean())
+    assert abs(slope_asym - slope_form) < 1e-12 and 0.0 < slope_asym < float(alpha0.mid())
+    print(f"  Proposition 4(b) hinge law D=alpha0*max(0,ln(Re/Re_c)): 2pt slope={fmt_arb(slope_2pt,6)} (=alpha0/2), asym={slope_asym:.6f} < {fmt_arb(alpha0,6)} (PASS)")
 
     # Also compute Sabra-specific model note: K62 mu=0.25 at d=3, She-Leveque d=3 exact intervals
     return {
@@ -402,6 +460,10 @@ def verify_theorems_1_and_2() -> dict:
         "models": summary_models,
         "counterexample_MF_gt_R": [float(g_mf_ce.mid()), float(g_r_ce.mid())],
         "strain_bound_max_excess": max_excess,
+        "jensen_coarse_vs_pointwise": jensen_results,
+        "jensen_periodic_box_q54": [cg_54, pt_54],
+        "prop4b_hinge_2pt_ratio": 0.5,
+        "prop4b_hinge_asym_ratio": slope_asym / float(alpha0.mid()),
     }
 
 
@@ -602,6 +664,29 @@ def verify_theorem_3() -> dict:
     assert C_univ <= arb(str(C_univ_ub)) and C_asym <= arb(str(C_asym_ub))
     print(f"  Theorem 3(c) p=2, zeta_2=0.725, K_2=0.75: slope={fmt_arb(slope_p2,6)} < K41={fmt_arb(k41,6)}, C_univ <= {C_univ_ub} (C_asym <= {C_asym_ub}, n_*->inf limit)")
 
+    # Verify Theorem 3(c) p_* qualification:
+    # 1) General concave zeta with h_min > -1 can have p_* < 1 (below admissible p > 1):
+    #    zeta_low(p) = min(2p, 2 - p/3): zeta(0)=0, zeta(3)=1, h_min=-1/3>-1, p_*=2/3 < 1,
+    #    and zeta(p) < p only for p > 3/2, giving inf slope 1/ln(2) > (2/3)/ln(2) = p_*/ln(2).
+    def z_low(p: arb) -> arb:
+        a = arb(2) * p
+        b = arb(2) - p / arb(3)
+        return a if a < b else b
+    assert z_low(arb(0)).contains(0) and z_low(arb(3)).contains(1)
+    assert (z_low(arb(2) / arb(3)) + arb(2) / arb(3) - arb(2)).contains(0)
+    assert_strict_gt(z_low(arb(1)), arb(1), "zeta_low(1) > 1 violates zeta_p < p")
+    assert (z_low(arb(3) / arb(2)) - arb(3) / arb(2)).contains(0)
+    slope_low_adm_inf = arb(2) / ((arb(1) + z_low(arb(3) / arb(2)) / (arb(3) / arb(2))) * ln2)
+    slope_low_pstar = (arb(2) / arb(3)) / ln2
+    assert_strict_gt(slope_low_adm_inf, slope_low_pstar, "zeta_low admissible inf slope > p_*/ln(2)")
+    # 2) Non-decreasing boundary example: zeta_bdry(p) = min(p, 1) -> p_* = 1 (on boundary of p > 1)
+    def z_bdry(p: arb) -> arb:
+        return p if p < arb(1) else arb(1)
+    assert z_bdry(arb(0)).contains(0) and z_bdry(arb(3)).contains(1)
+    assert (z_bdry(arb(1)) + arb(1) - arb(2)).contains(0)
+    slope_bdry_p1 = arb(1) / ln2
+    print(f"  Theorem 3(c) p_* qualification: zeta_low has p_*=2/3 < 1 (adm inf slope={fmt_arb(slope_low_adm_inf,6)} > p_*/ln2={fmt_arb(slope_low_pstar,6)}); zeta_bdry has p_*=1 (lim p->1+ slope={fmt_arb(slope_bdry_p1,6)})")
+
     return {
         "max_cons_err": max_cons_err,
         "max_identity_err": max_identity_err,
@@ -611,6 +696,10 @@ def verify_theorem_3() -> dict:
         "slope_p2_z0725": float(slope_p2.mid()),
         "C_univ_p2_z0725_K075_ub": str(C_univ_ub),
         "C_asym_p2_z0725_K075_ub": str(C_asym_ub),
+        "pstar_low_counterexample": "2/3",
+        "pstar_low_adm_inf_slope": float(slope_low_adm_inf.mid()),
+        "pstar_low_naive_slope": float(slope_low_pstar.mid()),
+        "pstar_bdry_example": "1",
     }
 
 
@@ -695,7 +784,7 @@ def cluster_bootstrap_slope(groups: list[tuple[np.ndarray, np.ndarray]], n_boot:
 
 def verify_sabra_audit() -> dict:
     print("\n" + "=" * 72)
-    print("PART 4: ERROR-CONTROLLED STATISTICAL AUDIT OF 300 SABRA RUNS")
+    print("PART 4: FINITE-TIME, FINITE-WINDOW STATISTICAL AUDIT OF 300 SABRA RUNS")
     print("=" * 72)
 
     # 1. Verify SHA-256 checksums
@@ -719,17 +808,41 @@ def verify_sabra_audit() -> dict:
         f"highre={len(hr)}/256 (Re in [{min(r['Re'] for r in hr):.3e}, {max(r['Re'] for r in hr):.3e}])"
     )
 
-    # 2. Stationarity balance & IEEE-754 QR-floor diagnosis
+    # 2. Internal D_KY consistency, stationarity balance & plausible stiff-tail / QR-floor diagnosis
+    max_dky_err = 0.0
+    for r in all_runs:
+        csum = 0.0
+        dky_calc = float(len(r["lyapunov_spectrum"]))
+        for j, lv in enumerate(r["lyapunov_spectrum"]):
+            if csum + lv < 0.0:
+                dky_calc = 0.0 if j == 0 else j + csum / abs(lv)
+                break
+            csum += lv
+        max_dky_err = max(max_dky_err, abs(dky_calc - r["D_KY"]))
+    assert max_dky_err < 1e-5
     bals = [abs(r["eps_mean"] / r["eps_inject_mean"] - 1.0) for r in hr]
     tr_errs = [abs(r["sum_lyap"] - r["sum_visc_exact"]) / abs(r["sum_visc_exact"]) for r in hr]
+    stiff_fracs = []
+    for r in hr:
+        nu_r, N_r, dt_r = r["nu"], r["N"], r["t_measure"] / r["n_qr"]
+        lam_r = r["lyapunov_spectrum"]
+        stiff_diff = sum(
+            (lam_r[2 * n] + lam_r[2 * n + 1]) - (-2.0 * nu_r * (4.0 ** n))
+            for n in range(N_r)
+            if nu_r * (4.0 ** n) * dt_r > 10.0
+        )
+        stiff_fracs.append(stiff_diff / (r["sum_lyap"] - r["sum_visc_exact"]))
+    print(f"  Internal D_KY recomputation max |err| (300 runs): {max_dky_err:.3e}")
+    print(f"  Finite measurement window t_measure (highre): {sorted(set(r['t_measure'] for r in hr))}")
     print(f"  Stationarity |eps/eps_inj - 1| (highre): median={np.median(bals):.4f}, max={max(bals):.4f}")
-    print(f"  Raw global trace_err (highre): [{min(tr_errs):.4f}, {max(tr_errs):.4f}] (QR machine-epsilon floor on stiffest shells)")
+    print(f"  Raw global trace_err (highre): [{min(tr_errs):.4f}, {max(tr_errs):.4f}] (plausible stiff-tail diagnosis; {min(stiff_fracs):.6f}..{max(stiff_fracs):.6f} in shells with nu*k_n^2*dt>10)")
 
-    # Verify exact -nu*k_n^2 matching on unfloored viscous shells well above j_ky
+    # Verify exact -nu*k_n^2 matching on unfloored viscous shells well above j_ky, and top-shell ratio to ln(eps_mach)/dt
     by_nu = {}
     for r in all_runs:
         by_nu.setdefault(r["nu"], []).append(r)
 
+    top_floor_ratios = []
     max_unfloored_rel = 0.0
     n_unfloored_checked = 0
     for nu_t in sorted(k for k in by_nu if k <= 2e-6):
@@ -737,6 +850,8 @@ def verify_sabra_audit() -> dict:
         N_t = rs[0]["N"]
         spec = np.mean([r["lyapunov_spectrum"] for r in rs], axis=0)
         dt_avg = float(np.mean([r["t_measure"] / r["n_qr"] for r in rs]))
+        floor_est = math.log(2.220446049250313e-16) / dt_avg
+        top_floor_ratios.append(float(spec[2 * (N_t - 1)] / floor_est))
         j_max = max(r["j_ky"] for r in rs)
         for n in range(N_t):
             stiff = nu_t * (4.0 ** n) * dt_avg
@@ -749,6 +864,7 @@ def verify_sabra_audit() -> dict:
                     assert rel < 0.005, f"Unfloored shell mismatch nu={nu_t}, n={n}, stiff={stiff:.2f}, rel={rel}"
                 n_unfloored_checked += 1
     assert n_unfloored_checked >= 12
+    print(f"  Stiffest shell n=N-1 ratio to ln(eps_mach)/dt (8 levels): [{min(top_floor_ratios):.3f}, {max(top_floor_ratios):.3f}] (consistent with QR floor; not exclusive)")
     print(f"  Unfloored viscous shell match to -nu*k_n^2 ({n_unfloored_checked} shells with 1<=nu*k_n^2*dt<=10, >=5 modes past j_ky): max rel err = {max_unfloored_rel:.4%} (< 0.5%)")
 
     # 3. Exact K41 reference slope in arb and Decimal (ROUND_CEILING/ROUND_FLOOR)
@@ -780,11 +896,16 @@ def verify_sabra_audit() -> dict:
     r_hr_re = report("highre BOTH lnRe", hr, fn_lnRe, fn_dky, k41_f)
     r_hr_ne = report("highre BOTH n_eta (ref=2)", hr, fn_neta, fn_dky, 2.0)
 
-    # Confirm laminar & onset points explain orig 2.3161 overshoot
+    # Confirm laminar & onset deficits explain orig 2.3161 upward slope, vs hinge law downward bias on same grid
     assert all(r["D_KY"] == 0.0 for r in by_nu[1e-2])
     assert abs(r_orig_all["slope"] - 2.316103) < 1e-5
     assert r_orig_ch["slope"] < k41_f
     assert r_hr0_re["slope"] < k41_f and r_hr1_re["slope"] < k41_f
+    lowre_xs = [fn_lnRe(r) for r in lowre]
+    xc_hinge = float(np.mean([fn_lnRe(r) for r in by_nu[1e-2]])) + 0.1
+    hinge_lowre_slope = ols_decimal(lowre_xs, [2.132314 * max(0.0, x - xc_hinge) for x in lowre_xs])["slope"]
+    assert hinge_lowre_slope < 2.132314
+    print(f"  Proposition 4(b) hinge on lowre lnRe grid (x_c={xc_hinge:.3f}, alpha0=2.132314): slope={hinge_lowre_slope:.6f} < 2.132314 (downward bias)")
 
     # Within-level fluctuations (EIV attenuation diagnostic)
     d_dky, d_re = [], []
@@ -985,6 +1106,10 @@ def verify_sabra_audit() -> dict:
         "ub_s2_gap_range": [min(gaps_s2), max(gaps_s2)],
         "ub_uncond_min_gap": min_unc_gap,
         "max_unfloored_viscous_rel_err": max_unfloored_rel,
+        "max_dky_recompute_err": max_dky_err,
+        "stiff_shell_trace_diff_frac_range": [min(stiff_fracs), max(stiff_fracs)],
+        "top_shell_floor_ratio_range": [min(top_floor_ratios), max(top_floor_ratios)],
+        "lowre_hinge_grid_slope": hinge_lowre_slope,
         "max_stationarity_err": max(bals),
         "raw_trace_err_range": [min(tr_errs), max(tr_errs)],
         "replication_z": z_rep,
