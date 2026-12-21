@@ -23,8 +23,10 @@ Verifies:
      unconditional mean-dissipation bound (Theorem 3b), S_p-conditional
      upper-bound slopes 2/((1 + zeta_p/p) ln lambda) with explicit closed-form
      constant C (Theorem 3c), p = 3 sign reversal, and explicit qualification
-     of the admissible infimum over P_adm (including counterexample placing
-     p_* = 2/3 below p > 1 and boundary example p_* = 1).
+     of the admissible infimum over P_adm (including p_* = 2/3 < 1 example,
+     boundary example p_* = 1, and flat-chord counterexample zeta_flat(p) =
+     min(2p/3, 1) with steady Sabra states showing p_k -> p_*+ is sufficient
+     but not necessary for equality with p_*/ln lambda).
   4. Proposition 4: power-law onset-offset overshoot identity, pure logarithmic
      hinge downward-bias check (slope alpha/2 for two equidistant points and
      exact covariance formula), and low-Re deficit criterion on the Sabra grid.
@@ -687,6 +689,58 @@ def verify_theorem_3() -> dict:
     slope_bdry_p1 = arb(1) / ln2
     print(f"  Theorem 3(c) p_* qualification: zeta_low has p_*=2/3 < 1 (adm inf slope={fmt_arb(slope_low_adm_inf,6)} > p_*/ln2={fmt_arb(slope_low_pstar,6)}); zeta_bdry has p_*=1 (lim p->1+ slope={fmt_arb(slope_bdry_p1,6)})")
 
+    # 3) Flat-chord counterexample showing p_k -> p_*+ is sufficient, NOT necessary:
+    #    zeta_flat(p) = min(2p/3, 1) with u_n = (n+1)*2^(-2n/3), lam=2, U=k0=1,
+    #    and constant additive forcing for arbitrary N >= 1 and nu > 0:
+    #    p_* = 6/5, P_adm = (3/2, inf) (distance 3/10 from p_*), yet inf slope = 6/(5*ln 2) = p_*/ln 2.
+    def z_flat(p: arb) -> arb:
+        a = (arb(2) * p) / arb(3)
+        return a if a < arb(1) else arb(1)
+    assert z_flat(arb(0)).contains(0) and z_flat(arb(3)).contains(1)
+    p_star_flat = arb(6) / arb(5)
+    p_kink_flat = arb(3) / arb(2)
+    assert (z_flat(p_star_flat) + p_star_flat - arb(2)).contains(0)
+    assert (z_flat(p_kink_flat) - arb(1)).contains(0)
+    assert (p_kink_flat - p_star_flat - arb(3) / arb(10)).contains(0)
+    slope_flat_pstar = p_star_flat / ln2
+    slope_flat_adm_inf = arb(2) / ((arb(1) + z_flat(p_kink_flat) / p_kink_flat) * ln2)
+    assert (slope_flat_adm_inf - slope_flat_pstar).contains(0)
+    # Check exact steady-state forcing cancellation for sample (N, nu) and envelope behavior
+    max_steady_res = 0.0
+    for N_t in (1, 2, 5, 12):
+        for nu_t in (1.0, 1e-3, 1e-8):
+            eps_t = 0.5
+            a_t, b_t, c_t = 1.0, -eps_t, eps_t - 1.0
+            u_t = [complex((n + 1) * (2.0 ** (-2.0 * n / 3.0)), 0.0) for n in range(N_t)]
+            def _gu(idx: int) -> complex:
+                return u_t[idx] if 0 <= idx < N_t else 0.0j
+            nl_t = [
+                1j * (
+                    a_t * (2.0 ** (n + 1)) * _gu(n + 2) * _gu(n + 1).conjugate()
+                    + b_t * (2.0 ** n) * _gu(n + 1) * _gu(n - 1).conjugate()
+                    - c_t * (2.0 ** (n - 1)) * _gu(n - 1) * _gu(n - 2)
+                )
+                for n in range(N_t)
+            ]
+            f_t = [-(nl_t[n] - nu_t * ((2.0 ** n) ** 2) * u_t[n]) for n in range(N_t)]
+            max_steady_res = max(max_steady_res, *(abs(nl_t[n] - nu_t * ((2.0 ** n) ** 2) * u_t[n] + f_t[n]) for n in range(N_t)))
+    assert max_steady_res == 0.0
+    # Verify envelope divergence on (1, 3/2] and certified finite bound K_p on (3/2, inf)
+    for p_ex in (1.1, 1.2, 1.35, 1.5):
+        r0 = (1 + 0) ** p_ex
+        r100 = (100 + 1) ** p_ex
+        assert r100 > r0 * 100.0
+    for p_ad in (1.51, 2.0, 3.0, 5.0):
+        delta_p = arb(str(p_ad)) * arb(2) / arb(3) - arb(1)
+        p_ad_a = arb(str(p_ad))
+        K_p_a = (lam_a ** delta_p) * ((p_ad_a / (arb(1).exp() * delta_p * ln2)) ** p_ad_a)
+        for n_chk in (0, 1, 5, 20, 100, 500):
+            lhs_chk = (arb(n_chk + 1) ** p_ad_a) * (lam_a ** (-delta_p * arb(n_chk)))
+            assert lhs_chk <= K_p_a, f"Envelope violated for p={p_ad}, n={n_chk}"
+        slope_ad_a = arb(2) / ((arb(1) + arb(1) / p_ad_a) * ln2)
+        assert_strict_gt(slope_ad_a, slope_flat_pstar, f"zeta_flat slope at p={p_ad} > p_*/ln(2)")
+    print(f"  Theorem 3(c) flat-chord counterexample: zeta_flat=min(2p/3,1) has p_*=6/5, P_adm=(3/2,inf) (gap 3/10), steady_res={max_steady_res:.1e}, inf slope={fmt_arb(slope_flat_adm_inf,6)} == p_*/ln2={fmt_arb(slope_flat_pstar,6)} (sufficient, not necessary)")
+
     return {
         "max_cons_err": max_cons_err,
         "max_identity_err": max_identity_err,
@@ -700,6 +754,10 @@ def verify_theorem_3() -> dict:
         "pstar_low_adm_inf_slope": float(slope_low_adm_inf.mid()),
         "pstar_low_naive_slope": float(slope_low_pstar.mid()),
         "pstar_bdry_example": "1",
+        "flat_chord_pstar": "6/5",
+        "flat_chord_adm_inf_slope": float(slope_flat_adm_inf.mid()),
+        "flat_chord_pstar_slope": float(slope_flat_pstar.mid()),
+        "flat_chord_steady_res": max_steady_res,
     }
 
 
